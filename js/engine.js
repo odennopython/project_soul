@@ -177,7 +177,7 @@ export class Renderer {
         for(int s=0;s<2;s++){ float a=(float(s)+ig)*1.5707963; vec2 d=vec2(cos(a),sin(a)); vec3 sd=normalize(vec3(d,0.)-V*dot(vec3(d,0.),V)), ax=cross(sd,V); vec3 pn=n-ax*dot(n,ax); float ln=length(pn), gm=sign(dot(sd,pn))*acos(clamp(dot(pn,V)/max(ln,1e-4),-1.,1.)); vec2 h=vec2(-1.); for(int k=0;k<4;k++){ float q=(float(k)+fract(ig*7.3+float(s)*.5)*.9+.1)/4.; q*=q; for(int e=0;e<2;e++){ vec3 w=vp(c0+d*rs*q*(e==0?1.:-1.))-p; float L=length(w), c=dot(w/L,V), f=clamp(1.-(L-rad*.55)/(rad*.6),0.,1.); c=mix(-1.,c,f); if(e==0) h.x=max(h.x,c); else h.y=max(h.y,c); } } float h1=gm+max(-acos(h.y)-gm,-1.5707963), h2=gm+min(acos(h.x)-gm,1.5707963); vis+=ln*.25*(-cos(2.*h1-gm)+cos(gm)+2.*h1*sin(gm)-cos(2.*h2-gm)+cos(gm)+2.*h2*sin(gm)); }
         vis=clamp(vis*.5,0.,1.); float cs=1.; if(D<22.){ float ns=dot(n,sv); if(ns>0.){ float len=.10+D*.018, sl=max(abs(dx.z),abs(dy.z))*.7; vec3 q=p+n*(.006+D*.0016+sl*.35); for(int k=0;k<9;k++){ vec3 w=q+sv*len*(float(k)+ig+.2)/9.; vec2 u=vec2(w.xy/(-w.z)/P.zw)*.5+.5; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) break; float g=-w.z-ld(u); if(g>.004+D*.0012+sl&&g<.10+D*.02+sl){ cs=mix(0.,1.,float(k)/12.); break; } } cs=mix(cs,1.,smoothstep(14.,22.,D)); } }
         gl_FragColor=vec4(mix(vis,1.,smoothstep(50.,75.,D)),cs,min(D/300.,1.),1.); }` });
-    this.mAB = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, uniforms: { a: T(), px: U.px }, vertexShader: vs, fragmentShader: `varying vec2 v; uniform sampler2D a; uniform vec2 px; void main(){ vec4 c=texture2D(a,v); float d=c.b*300.; vec2 s=vec2(0.); float w=0.; for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){ vec3 q=texture2D(a,v+(vec2(x,y)+.5)*px*1.).rgb; float k=exp(-abs(q.b*300.-d)*(6./(.15+d*.06))); s+=q.rg*k; w+=k; } gl_FragColor=vec4(s/max(w,1e-3),c.b,1.); }` }); this.tier = 2; this.white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
+    this.mAB = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, uniforms: { a: T(), px: U.px }, vertexShader: vs, fragmentShader: `varying vec2 v; uniform sampler2D a; uniform vec2 px; void main(){ vec4 c=texture2D(a,v); float d=c.b*300.; vec2 s=c.rg*.05; float w=.05; /* 自分の値を必ず一つ混ぜる：細い物は周りに同じ奥行きが無く、重みが0になって真っ黒になった */ for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){ vec3 q=texture2D(a,v+(vec2(x,y)+.5)*px*1.).rgb; float k=exp(-abs(q.b*300.-d)*(6./(.15+d*.06))); s+=q.rg*k; w+=k; } gl_FragColor=vec4(s/w,c.b,1.); }` }); this.tier = 2; this.white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
   }
   resize(w, h, dpr) {
     this.w = w; this.h = h; this.dpr = dpr; this.r.setPixelRatio(1); const W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); this.r.setSize(W, H, false);
@@ -187,7 +187,7 @@ export class Renderer {
     if (!force && Math.abs(s - this.scale) < .04) return; this.scale = s; const W = Math.round(this.w * this.dpr * s), H = Math.round(this.h * this.dpr * s);
     const o = { ...(this.hdr ??= small11(this.r)), magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthBuffer: false };
     this.rt?.dispose(); this.dn?.forEach(x => x.dispose()); this.up?.forEach(x => x.dispose());
-    this.rt = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: true, samples: this.msaa ?? 4 }); this.rt.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); this.aoT?.forEach(x => x.dispose()); this.aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(2, W >> 1), Math.max(2, H >> 1), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); this.dn = []; this.up = [];
+    this.rt = new THREE.WebGLRenderTarget(W, H, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, type: THREE.HalfFloatType, depthBuffer: true, /* 透明度の欄は、草が「隅の陰を弱く」の印に使う。11/11/10 には欄が無いので、この1枚だけ 16bit×4 */ samples: this.msaa ?? 4 }); this.rt.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); this.aoT?.forEach(x => x.dispose()); this.aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(2, W >> 1), Math.max(2, H >> 1), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); this.dn = []; this.up = [];
     for (let i = 0, a = W >> 1, b = H >> 1; i < 5; i++, a >>= 1, b >>= 1) { a = Math.max(a, 2); b = Math.max(b, 2); this.dn.push(new THREE.WebGLRenderTarget(a, b, o)); if (i < 4) this.up.push(new THREE.WebGLRenderTarget(a, b, o)); }
   }
   // 1フレームの間隔から解像度を決める。下げても間隔が縮まないなら、重さではなく画面側の上限（低電力の30Hzなど）なので戻す
@@ -208,14 +208,16 @@ export class Renderer {
     if (j.L.length) { const m = j.L.pop(); r.setRenderTarget(this.rt); j.w++; r.compileAsync(m, c, this.scene).finally(() => j.w--); return; }
     if (j.w && j.n < 90) return; for (const [m, k] of j.ms) m.layers.mask = k; Q.shift();
   }
+  // 途中の一つが誤っても、画は止めない。同じ誤りは一度だけ知らせる
+  _try(n, f) { try { f(); } catch (e) { const k = n + e.message; if (!(this.errs ??= new Set()).has(k)) { this.errs.add(k); console.error('描画の誤り（続ける）', n, e.stack ?? e.message); } } }
   pass(m, out) { this.quad.material = m; this.r.setRenderTarget(out); this.r.render(this.qs, this.qc); }
   render(focus, dt) {
     this.time.value += dt; const c = this.cam, r = this.r, R = this.shadowR; r.info.reset();
     const g = 2 * R / 2048 * 4, f = focus.clone(); f.x = Math.round(f.x / g) * g; f.y = Math.round(f.y / g) * g; f.z = Math.round(f.z / g) * g;
     this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(SUN, 95);
-    { const h = this.tube ? this.hero : null, u = G.uHero.value; /* tube：画で確かめるまで切ってある（便2） */ this.heroK = h ? Math.min(1, (this.heroK ?? 0) + dt * 5) : Math.max(0, (this.heroK ?? 0) - dt * 5); if (h) u.set(h.x, h.y, h.z, this.heroK); else u.w = this.heroK; } /* 値は game.js が R.hero に入れる（胸の位置。null で切る） */
-    figTick(this.scene); if (this.hold) { this._warm(c); if (this.hold < 0 && ++this.hold === 0) this.hold = 1; }
-    c.updateMatrixWorld(); this.view?.(c, dt); // 映す物を選ぶのは、描く直前の視点で（視点だけを動かして撮っても欠けない）
+    { const h = this.tube !== 0 ? this.hero : null, u = G.uHero.value, on = h && this.hid; /* hid：主人公の体が3割より多く隠れている（world.js の _hidden が決める）。0.2秒で抜き、0.2秒で戻す */ this.heroK = clamp01((this.heroK ?? 0) + (on ? 5 : -5) * dt); if (h) u.set(h.x, h.y, h.z, this.heroK); else u.w = this.heroK; } /* 値は game.js が R.hero に入れる（胸の位置。null で切る） */
+    this._try('絵の出し入れ', () => figTick(this.scene)); if (this.hold) { this._warm(c); if (this.hold < 0 && ++this.hold === 0) this.hold = 1; }
+    c.updateMatrixWorld(); this._try('映す物を選ぶ', () => this.view?.(c, dt)); // 映す物を選ぶのは、描く直前の視点で（視点だけを動かして撮っても欠けない）
     (this.crowd ??= new Crowd(this)).tick(c); this.scene.matrixWorldAutoUpdate = false; r.setRenderTarget(this.rt); r.render(this.scene, c); this.scene.matrixWorldAutoUpdate = true; this.crowd.done();
     let aoTex = this.white; { const n = c.near, f = c.far, t = Math.tan(c.fov * Math.PI / 360); this.aoU.P.value.set(-f * n / (f - n), f / (f - n), t * c.aspect, t); }
     if (this.tier > 1) { const u = this.aoU; u.z.value = this.rt.depthTexture; u.px.value.set(1 / this.aoT[0].width, 1 / this.aoT[0].height); u.sv.value.copy(SUN).transformDirection(c.matrixWorldInverse); this.pass(this.mAO, this.aoT[0]); this.mAB.uniforms.a.value = this.aoT[0].texture; this.pass(this.mAB, this.aoT[1]); aoTex = this.aoT[1].texture; }
@@ -263,7 +265,7 @@ export function loadLayers(r) {
   texReady.push(Promise.all(['mud', 'turf', 'rock', 'cobble', 'masonry', 'wood', 'bark', 'iron'].map(layerNeed)).then(() => {
     // まだ届かない土台には、似た質感を仮に入れておく（遠くの地方が黒く抜けないように）
     // 取り寄せ中の物にも入れる（中身の無い ASTC の段は桃色に写る）。列の先頭へ入れて、後から届く本物が上書きする
-    if (PUMP[0]) PUMP[0].i = PUMP[0].m = PUMP[0].rows = 0; for (const k in LAYERS) if (!LS.used.get(k)?.ok) { const f = LS.used.get(FALL[k]), s = f?.res ? f : LS.used.get('mud'); if (s?.res) PUMP.unshift({ l: LAYERS[k], res: s.res, i: 0, m: 0, ok() { } }); } texPump(1e12); for (const u of LS.used.values()) delete u.res; LS.booted = 1; }));
+    if (PUMP[0]) PUMP[0].i = PUMP[0].m = PUMP[0].rows = 0; for (const k in LAYERS) if (!LS.used.get(k)?.ok) { const f = LS.used.get(FALL[k]), s = [f, LS.used.get('mud'), ...LS.used.values()].find(u => u?.res); if (s) PUMP.unshift({ l: LAYERS[k], res: s.res, i: 0, m: 0, ok() { } }); } texPump(1e12); for (const u of LS.used.values()) delete u.res; LS.booted = 1; }));
 }
 // 転送は1コマに1枚の縮小段までに分ける（texPump が毎コマ呼ばれる）
 const PUMP = [];
@@ -344,11 +346,16 @@ export function matId(n) { let i = MID.get(n) ?? ALIAS.get(n); if (i !== undefin
 export function matTable(D) { for (const [n, i] of MID) { const d = D[n] ?? OLD[n] ?? { tex: n }; const lo = d.uvtex && LS.used.get(d.uvtex)?.ok !== 1 ? 2 : 1; /* 自分の画像が確かに入っている時だけ、画像の座標で貼る。読み込み中・追い出された後・読めなかった時は、繰り返しの岩や木に色を掛けて代える（他の走査の画像を引くと、切れ端の迷路になる） */ T0[i].x = lo > 1 ? LAYERS[d.detail] ?? LAYERS.rock : d.uvtex ? layerOf(d.uvtex).value : LAYERS[d.tex ?? n] ?? LAYERS.rock; if (T0[i].done === lo) continue; T0[i].done = lo; if (lo > 1) { const c = d.tint ?? [1, 1, 1], f = d.ft ?? [1, 1, 1]; T0[i].y = d.detailScale ?? .7; T1[i].set(c[0] * f[0], c[1] * f[1], c[2] * f[2], 0); continue; } T0[i].y = d.scale ?? .4; T0[i].z = d.bump ?? 1; T0[i].w = d.metal ?? 0; const c = d.tint ?? [1, 1, 1]; T1[i].set(c[0], c[1], c[2], d.uvtex ? 2 : d.grain === 'z' ? 1 : 0); T2[i].set(LAYERS[d.detail] ?? LAYERS.rock, d.detailScale ?? .7, d.soil ?? (d.metal ? 0 : 1), /^(scan:(cliff|face)|_cliff)/.test(n) ? 1 : 0); } }
 // cell：小物を 32m ごとに束ねた形。位置は区画の中の割合、向きは四元数 cq、部品の中の位置は lp（w に材質の番号）。fade：入れ替わりを網点で溶かす
 const QR = 'vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }';
-// 見通しの筒：カメラから主人公の胸への線の、半径 0.55m ほどの中で、主人公より 0.6m 以上手前にある所だけを網点で抜く。uHero：xyz＝胸、w＝効き
+// 見通しの筒：主人公の体（頭から腰、太さ .40〜.55m）と画の上で重なり、体より 0.45m 以上手前にある所だけを抜く。広い布でも、体の形の穴だけが開く。効くのは、体が3割より多く隠れている間だけ（World._hidden）
+// 決め方：視線を主人公の所まで延ばし、そこで体の芯（胸の下 .45 〜 上 .50m の縦の線）から何 m 離れるかを見る。uHero：xyz＝胸、w＝効き。縁の 15cm だけ網点
 // 使う材質は #include <common> の後に HERO を足し、色を塗る前に heroCut(世界の位置); を呼ぶ。影の材質には入れない
-export const HERO = /* glsl */`uniform vec4 uHero; void heroCut(vec3 w){ if(uHero.w<=.004) return; vec3 d=uHero.xyz-cameraPosition, e=w-cameraPosition; float L=length(d); d/=L; float t=dot(e,d); if(t>L-.6) return; float r=length(e-d*t), k=uHero.w*smoothstep(.66,.42,r)*smoothstep(L-.6,L-.95,t); if(k>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }`;
-// その筒に、中心 p・半径 r の球が触れるか
-export const heroHit = (c, x, y, z, r) => { const h = G.uHero.value; if (h.w <= .004) return false; const dx = h.x - c.x, dy = h.y - c.y, dz = h.z - c.z, L = Math.hypot(dx, dy, dz) || 1, t = Math.min(L - .6, Math.max(0, ((x - c.x) * dx + (y - c.y) * dy + (z - c.z) * dz) / L)) / L; return Math.hypot(x - c.x - dx * t, y - c.y - dy * t, z - c.z - dz * t) < r + .66; };
+export const HERO = /* glsl */`uniform vec4 uHero; void heroCut(vec3 w){ if(uHero.w<=.004) return; vec3 d=uHero.xyz-cameraPosition, e=w-cameraPosition; float L=length(d); d/=L; float t=dot(e,d); if(t>L-.45||t<.01) return; vec3 q=e*(L/t)-d*L; float k=max(sqrt(1.-d.y*d.y),.15), y=q.y/k, x2=max(dot(q,q)-y*y,0.); y-=clamp(y,-.45*k,.50*k); float r=sqrt(x2+y*y), a=uHero.w*smoothstep(.55,.40,r)*smoothstep(L-.45,L-.70,t); if(a>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }`;
+// 球（x,y,z,r）が、体と重なりうる円すいに触れるか（束と部品のうち、抜ける材質で描く物・隠れを調べる物を選ぶ）
+export const heroNear = (c, x, y, z, r) => { const h = G.uHero.value, dx = h.x - c.x, dy = h.y - c.y, dz = h.z - c.z, L = Math.hypot(dx, dy, dz) || 1, t = Math.min(L - .45, Math.max(0, ((x - c.x) * dx + (y - c.y) * dy + (z - c.z) * dz) / L)) / L; return Math.hypot(x - c.x - dx * t, y - c.y - dy * t, z - c.z - dz * t) < r + 1.05 * t + .02; };
+export const heroHit = (c, x, y, z, r) => G.uHero.value.w > .004 && heroNear(c, x, y, z, r);
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+// 隠れを調べるための粗い三角（16bit、部品の座標）。粗い段のうち 700 三角に収まる物
+const occTris = (P, out, I) => { const J = !out?.length ? I : out[1].length <= 2100 ? out[1] : out[2]; if (J.length > 9000) return null; let m = 1e-6; for (const i of J) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(P[i * 3 + k])); const s = 32767 / m, T = new Int16Array(J.length * 3); for (let a = 0; a < J.length; a++) for (let k = 0; k < 3; k++) T[a * 3 + k] = P[J[a] * 3 + k] * s; return { T, s: 1 / s }; };
 export function kitMat({ cell = 0, fade = 0, hero = fade } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }), u = { tC: TEX.tC, tN: TEX.tN, tR: TEX.tR, T0: { value: T0 }, T1: { value: T1 }, T2: { value: T2 } };
   if (hero) u.uHero = G.uHero; m.world = 1; if (fade) m.fd = u.fd = { value: 1 };
@@ -380,13 +387,13 @@ export function kitMat({ cell = 0, fade = 0, hero = fade } = {}) {
 let GW = null; const gq = new Map(); let gid = 0;
 let SMALL = () => false; export const setSmall = f => { SMALL = f; };
 export const ROCK = /^(cliff|face|coast|stack|basalt|slag|ice_wall|boulder|greyrock|mossrock)/; // 形が少し動いても気づかない自然の岩は、早めに粗くする
-const THIN = /^(ho_zori|ori_bashira|yotsude|hata_bashira|gake_tsuri|gake_michi(_ware)?|shio_yagura|nageishi|cliff_ladder_\d+|cliff_rope_\d+|sus_bridge_\d+|watch_wood|wind_mark|reed_wall(_bent)?|net_wall|lantern_string|beacon_mark|signal_fire|mangrove|willow|pine_dead|tree(_[abc])?|roots_a|branch_\d|net_rack|roof_ruin|gantry)$/;
+const THIN = /^(pine_dead_[bc]|willow_b|mangrove_b|net_rack_b|gantry_b|watch_wood_b|wind_mark_[bc]|ho_zori|ori_bashira|yotsude|hata_bashira|gake_tsuri|gake_michi(_ware)?|shio_yagura|nageishi|cliff_ladder_\d+|cliff_rope_\d+|sus_bridge_\d+|watch_wood|wind_mark|reed_wall(_bent)?|net_wall|lantern_string|beacon_mark|signal_fire|mangrove|willow|pine_dead|tree(_[abc])?|roots_a|branch_\d|net_rack|roof_ruin|gantry)$/;
 // 粗い形を3段作って e.lod に付ける。頂点の配列は元の形と分け合い、添字だけが別
 let GX = null; const big = () => { GX ??= [0, 1].map(mkW); return GX[gid & 1]; };
 const worker = () => GW ??= mkW(); const mkW = () => Object.assign(new Worker(new URL('./geo-worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: d }) => { gq.get(d.id)(d); gq.delete(d.id); }, onerror: x => { console.warn('形を作る裏方が動かない（vendor/meshopt_simplifier.js はあるか）', x.message); GDEAD = 1; for (const f of gq.values()) f({ err: 'worker' }); gq.clear(); } });
 // 小物は束ねる側と同じ worker へ、大きい部品は別の2本へ
 export const SHELL = /^(cliff|face)_[a-z]$/; // 見た目だけで置く、裏を足した走査の岩（tools/cliff.py と同じ）
-let GDEAD = 0; export const geoJob = (m, tr) => new Promise(ok => { if (GDEAD) return ok({ err: 'worker' }); const id = ++gid; gq.set(id, ok); (m.url && !m.small || m.parts ? big() : worker()).postMessage({ ...m, id }, tr ?? []); });
+let GDEAD = 0; export const geoJob = (m, tr) => new Promise(ok => { if (GDEAD) return ok({ err: 'worker' }); const id = ++gid; gq.set(id, ok); (m.url && !m.small || m.parts || m.err ? big() : worker()) /* err：人の体の粗い形。小物の束の列に並ぶと、村に入ってから長く元の形のまま描く */.postMessage({ ...m, id }, tr ?? []); });
 function lods(e, k) {
   const g = e.g, small = SMALL(k); if (!small && g.index.count < 900) { e.lod = [g, g, g, g]; return Promise.resolve(e); }
   return geoJob({ P: g.attributes.position.array, N: g.attributes.nao.array, I: g.index.array, thin: THIN.test(k), rock: ROCK.test(k), small: small ? k : null, U: small ? g.attributes.uvs?.array : null, M: small ? g.attributes.mi.array : null }).then(d => { e.lod = share(g, d.out); return e; });
@@ -394,8 +401,8 @@ function lods(e, k) {
 const share = (g, out) => [g, ...(out?.length ? out : [0, 0, 0]).map(I => { if (!I) return g; const r = new THREE.BufferGeometry(); for (const n in g.attributes) r.setAttribute(n, g.attributes[n]); r.setIndex(new THREE.BufferAttribute(I, 1)); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; return r; })];
 // 詰めた部品：取得・展開・粗い形まで worker で済ませ、主スレッドは配列を受け取るだけ
 async function packed(k, e, m) {
-  const d = await geoJob({ url: url(`assets/world/k/${k}.bin`), m, ids: m.g.map(x => matId(x[0])), thin: THIN.test(k), rock: ROCK.test(k), small: SMALL(k) ? k : null, keep: SHELL.test(k) ? k : null }); if (d.err) throw Error(d.err); const g = new THREE.BufferGeometry(), at = (n, a, s, q) => g.setAttribute(n, new THREE.BufferAttribute(a, s, q)); at('position', d.P, 3); at('nao', d.N, 4, true); if (d.U) at('uvs', d.U, 2, true); at('mi', d.M, 1); g.setIndex(new THREE.BufferAttribute(d.I, 1)); d.g.forEach(([a, c], i) => m.g.length > 1 && g.addGroup(a, c, i)); const lo = new THREE.Vector3(...m.lo), hi = new THREE.Vector3(m.lo[0] + m.sc, m.lo[1] + m.sc, m.lo[2] + m.sc); g.boundingBox = new THREE.Box3(lo, hi); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), e.r);
-  return { g, e, mat: e.mat, mats: m.g.map(x => x[0]), kit: true, uv: !!m.uv, lod: share(g, d.out) };
+  const d = await geoJob({ url: url(`assets/world/k/${k}.bin`), m, ids: m.g.map(x => matId(x[0])), thin: THIN.test(k), rock: ROCK.test(k), small: SMALL(k) ? k : null, keep: SHELL.test(k) ? k : null }); if (d.err) throw Error(d.err); const oc = occTris(d.P, d.out, d.I), g = new THREE.BufferGeometry(), at = (n, a, s, q) => g.setAttribute(n, new THREE.BufferAttribute(a, s, q)); at('position', d.P, 3); at('nao', d.N, 4, true); if (d.U) at('uvs', d.U, 2, true); at('mi', d.M, 1); g.setIndex(new THREE.BufferAttribute(d.I, 1)); d.g.forEach(([a, c], i) => m.g.length > 1 && g.addGroup(a, c, i)); const lo = new THREE.Vector3(...m.lo), hi = new THREE.Vector3(m.lo[0] + m.sc, m.lo[1] + m.sc, m.lo[2] + m.sc); g.boundingBox = new THREE.Box3(lo, hi); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), e.r);
+  return { g, e, mat: e.mat, mats: m.g.map(x => x[0]), kit: true, uv: !!m.uv, oc, lod: share(g, d.out) };
 }
 // 部品を必要になってから読む。束ねた kit.bin から、その部品の範囲だけを取り寄せる（"f" があれば別の束）。範囲に応じない配信元では全体を一度だけ読む
 let PK = {}; export const feetOf = () => Object.fromEntries(Object.entries(PK).filter(([, m]) => m.b?.length).map(([k, m]) => [k, m.b]));
