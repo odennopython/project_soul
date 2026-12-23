@@ -86,7 +86,7 @@ void plant(){ vec3 o=iA.xyz; float d=distance(o,uEye), rk=fract(iB.w), hs=fract(
   fN=normalize(mix(n,vec3(n.x*.35,1.,n.z*.35),uF2.y));
   // 色
   vec3 c; if(pt==2) c=C3[sp]*(.75+.5*k.w); else if(pt==3) c=mix(C1[sp]*1.2,C4[sp],smoothstep(.45,.7,ag))*(.8+.4*k.w); else { c=mix(C0[sp],C1[sp],smoothstep(.08,.34,la)); c=mix(c,C2[sp],smoothstep(.46,.78,la)); if(pt==1) c=sp==10||sp==11||sp==12?mix(C1[sp],C4[sp],smoothstep(.05,.3,ag)):mix(c,C4[sp],.55); c*=.80+.42*k.w; if(sp==4) c=mix(c,C1[sp],smoothstep(.15,.6,k.x)*.55*smoothstep(.2,.45,ag)*(1.-smoothstep(.75,.9,ag))); c=mix(c,vec3(.24,.21,.175),fall*.6); }
-  if(dead){ vec3 bo=mix(vec3(.225,.185,.13),vec3(.40,.365,.30),smoothstep(.15,.85,k.w*.55+hs*.45)); c=mix(C2[sp],bo,pt==1&&sp>9?.9:.72)*(pt==3?.72:1.); c=mix(c,vec3(.46,.44,.40),smoothstep(.28,.0,k.x)*step(.5,hs)*.55); c*=mix(1.,.45,fall)*(uF2.x<-.5?.80:1.); }   // 骨・灰・藁。根もとに塩が白く付く
+  if(dead){ vec3 bo=mix(vec3(.225,.185,.13),vec3(.415,.355,.265),smoothstep(.15,.85,k.w*.55+hs*.45)); c=mix(C2[sp],bo,pt==1&&sp>9?.9:.72)*(pt==3?.72:1.); c=mix(c,vec3(.46,.44,.40),smoothstep(.28,.0,k.x)*step(.5,hs)*.55); c*=mix(1.,.45,fall)*(uF2.x<-.5?.80:1.); }   // 骨・灰・藁。根もとに塩が白く付く
   float gy=dot(c,vec3(.3,.6,.1)); if(!dead) c=mix(vec3(gy)*vec3(1.08,1.,.88),c,mix(.72,1.12,vig)); if(pt!=2) c*=RT[rg]; c*=.80+.40*hs; if(!dead) c*=mix(1.,1.22,vig); c*=1.+.5*gu*k.x*min(fx*1.6,1.)*(pt==0?1.:.3); // 風に裏返った葉は明るい
   float ao=sp==5?mix(.55,1.,k.x):sp==6?.85:mix(mix(.26,.75,1.-vis),1.,smoothstep(0.,.75,k.x)); vCo=vec4(c,ao); vT=vec3(pt==1?0.:sp==4?.25:sp==5?.05:1.,k.x,d); }
 `;
