@@ -84,6 +84,10 @@ vec4 giT(vec2 u,float l){ if(textureSize(uGI,0).z<7) return texture(uGI,vec3(u,l
 vec3 giLight(vec3 w,vec3 n,vec3 r){ vec2 u=((w.xz+2560.)*.25+.5)/1281.; float h=w.y-texture2D(uShade,u).b, f=clamp((h-1.2)/7.8,0.,1.); vec4 A=giT(u,0.), B=giT(u,1.), C=giT(u,2.); if(f>.01){ A=mix(A,giT(u,3.),f); B=mix(B,giT(u,4.),f); C=mix(C,giT(u,5.),f); }
   float op=smoothstep(12.,46.,h); vec4 sk=mix(vec4(A.x/1.6,(A.yzw-.5)*2.),vec4(.5,0.,.75,0.),op); vec3 tint=mix(vec3(1.),vec3(1.22,1.02,.80),clamp(dot(n,SUN)*.5+.1,0.,1.)*.5);
   vec3 b=B.rgb*B.rgb*1.2*(1.-op*.6); vec3 d=vec3(C.x,B.a,C.y)*4.-2.; giOcc=clamp((sk.x+.667*dot(sk.yzw,r))/(.55+.45*max(r.y,0.)),0.,1.);
+  // 日なたの地面にできた影の中：空の青だけだと、土の上で青緑に浮く。まわりの日なたの地面から返る色（焼いた b の色味だけ）へ寄せる。明るさは変えない。雪や塩は返しが白いので、影は青いまま
+#ifndef FIG
+  { float bl=dot(b,vec3(.3,.6,.1)); tint*=mix(vec3(1.),min(b/max(bl,1e-4),vec3(1.7)),.30*smoothstep(.006,.030,bl)*smoothstep(.12,.42,sk.x)*clamp(n.y*1.4-.2,0.,1.)*(1.-op)); }
+#endif
   vec3 E=3.14159*(SKYL*tint*(max(0.,sk.x+.667*dot(sk.yzw,n))+.045)+b*1.4*max(0.,1.+.667*dot(d,n)));
 #ifdef FIG
   // 人と獣と武器：構えが読めるように、暗い所では空と床の返しを足し、開いた方（窓・空）からの縁の光で輪郭を出す
@@ -359,16 +363,16 @@ export function matTable(D) { for (const [n, i] of MID) { const d = D[n] ?? OLD[
 // cell：小物を 32m ごとに束ねた形。位置は区画の中の割合、向きは四元数 cq、部品の中の位置は lp（w に材質の番号）。fade：入れ替わりを網点で溶かす
 const QR = 'vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }';
 // 見通しの筒：主人公の体（頭から腰、太さ .40〜.55m）と画の上で重なり、体より 0.45m 以上手前にある所だけを抜く。広い布でも、体の形の穴だけが開く。効くのは、体が3割より多く隠れている間だけ（World._hidden）
-// 決め方：視線を主人公の所まで延ばし、そこで体の芯（胸の下 .45 〜 上 .50m の縦の線）から何 m 離れるかを見る。uHero：xyz＝胸、w＝効き。縁の 15cm だけ網点
+// 決め方：視線を主人公の所まで延ばし、そこで体の芯（胸の下 .45 〜 上 .50m の縦の線）から何 m 離れるかを見る。uHero：xyz＝胸、w＝効き。縁の 15cm だけ網点。体が隠れている間（w）は、目から 1.5m までの物を、向きによらず全部抜く（船の板が画を塞いでいた）
 // 使う材質は #include <common> の後に HERO を足し、色を塗る前に heroCut(世界の位置); を呼ぶ。影の材質には入れない
 // もう一つ：カメラのすぐ前（0.3〜1.3m）で、主人公の方を大きく遮る柱や枝も消す。見ている向きから約35度の内だけ。横の塀まで透けないように
-export const HERO = /* glsl */`uniform vec4 uHero; void heroCut(vec3 w){ vec3 d=uHero.xyz-cameraPosition, e=w-cameraPosition; float L=length(d), n=length(e); if(L>60.||n<1e-3) return; d/=L; float t=dot(e,d); if(t>L-.45||t<.01) return; float a=smoothstep(1.3,.55,n)*smoothstep(.70,.84,t/n)*smoothstep(L-.45,L-.70,t); if(uHero.w>.004){ vec3 q=e*(L/t)-d*L; float k=max(sqrt(max(0.,1.-d.y*d.y)),.15), y=q.y/k, x2=max(dot(q,q)-y*y,0.); y-=clamp(y,-.45*k,.50*k); float r=sqrt(x2+y*y); a=max(a,uHero.w*smoothstep(.55,.40,r)*smoothstep(L-.45,L-.70,t)); } if(a>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }`;
+export const HERO = /* glsl */`uniform vec4 uHero; void heroCut(vec3 w){ vec3 d=uHero.xyz-cameraPosition, e=w-cameraPosition; float L=length(d), n=length(e); if(L>60.||n<1e-3) return; d/=L; float t=dot(e,d); if(t>L-.45||t<.01) return; float a=max(smoothstep(1.3,.55,n)*smoothstep(.70,.84,t/n), uHero.w*smoothstep(1.9,1.45,n))*smoothstep(L-.45,L-.70,t); if(uHero.w>.004){ vec3 q=e*(L/t)-d*L; float k=max(sqrt(max(0.,1.-d.y*d.y)),.15), y=q.y/k, x2=max(dot(q,q)-y*y,0.); y-=clamp(y,-.45*k,.50*k); float r=sqrt(x2+y*y); a=max(a,uHero.w*smoothstep(.55,.40,r)*smoothstep(L-.45,L-.70,t)); } if(a>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }`;
 // 球（x,y,z,r）が、体と重なりうる円すいに触れるか（束と部品のうち、抜ける材質で描く物・隠れを調べる物を選ぶ）
 export const heroNear = (c, x, y, z, r) => { const h = G.uHero.value, dx = h.x - c.x, dy = h.y - c.y, dz = h.z - c.z, L = Math.hypot(dx, dy, dz) || 1, t = Math.min(L - .45, Math.max(0, ((x - c.x) * dx + (y - c.y) * dy + (z - c.z) * dz) / L)) / L; return Math.hypot(x - c.x - dx * t, y - c.y - dy * t, z - c.z - dz * t) < r + 1.05 * t + .02; };
 export const heroHit = (c, x, y, z, r) => G.uHero.value.w > .004 && heroNear(c, x, y, z, r);
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 // 隠れを調べるための粗い三角（16bit、部品の座標）。粗い段のうち 700 三角に収まる物
-const occTris = (P, out, I) => { const J = !out?.length ? I : out[1].length <= 2100 ? out[1] : out[2]; if (J.length > 9000) return null; let m = 1e-6; for (const i of J) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(P[i * 3 + k])); const s = 32767 / m, T = new Int16Array(J.length * 3); for (let a = 0; a < J.length; a++) for (let k = 0; k < 3; k++) T[a * 3 + k] = P[J[a] * 3 + k] * s; return { T, s: 1 / s }; };
+const occTris = (P, out, I) => { const J = !out?.length ? I : out[1].length <= 2100 ? out[1] : out[2]; if (J.length > 24000) return null; /* 難破船の骨（v_fune_hone）は細かく、9000 では外れて、手前に来ても透けなかった */ let m = 1e-6; for (const i of J) for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(P[i * 3 + k])); const s = 32767 / m, T = new Int16Array(J.length * 3); for (let a = 0; a < J.length; a++) for (let k = 0; k < 3; k++) T[a * 3 + k] = P[J[a] * 3 + k] * s; return { T, s: 1 / s }; };
 export function kitMat({ cell = 0, fade = 0, hero = fade } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }), u = { tC: TEX.tC, tN: TEX.tN, tR: TEX.tR, T0: { value: T0 }, T1: { value: T1 }, T2: { value: T2 } };
   if (hero) u.uHero = G.uHero; m.world = 1; if (fade) m.fd = u.fd = { value: 1 };
