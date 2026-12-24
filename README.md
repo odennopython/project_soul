@@ -1,5 +1,3 @@
-# 潮葬 CHOSO（制作中）
-潮の満ち引きを鐘で動かす、スマホ向けの三次元アクションです。
-
-- ここは、遊べる版を公開する場所です。作り込みの関門を通った区画から順に載せます。
-- 設計と制作の記録は [project_CLEF の choso](https://github.com/odennopython/project_CLEF/tree/claude/new-game/choso) にあります。
+# 潮葬 CHOSO（開発中）
+潮の満ち引きを鐘で動かす、スマホ向けの三次元アクション。横向き、Wi-Fi 推奨。制作の途中で、欠けている物が多くあります。
+音と素材の出典は、制作元のリポジトリ project_CLEF の `choso/docs/16-sound.md` ほかに記しています。
