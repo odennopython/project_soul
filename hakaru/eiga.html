@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>映像の試し</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d10;color:#f3efe4;font:600 17px/1.4 -apple-system,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden}
+#u,#r{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left))}
+h1{font-size:28px;margin:0 0 6px}p{margin:3px 0}button{font-family:inherit;font-weight:700;font-size:22px;line-height:1;padding:16px 30px;border-radius:14px;border:0;background:#d9a441;color:#14100a;margin:10px 6px 0}button.s{background:#38404a;color:#f3efe4}button.s.on{background:#1d7a3c}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#r{display:none;background:#fff;color:#000;z-index:9;justify-content:flex-start;overflow:auto}#r table{border-collapse:collapse;margin:2px 0}#r td{border-bottom:1px solid #ccc;padding:2px 12px;text-align:left;font-size:17px}#r td:first-child{font-weight:800}#r button{font-size:17px;padding:11px 20px;margin:4px 5px 0}
+#c{font:700 12px/1.3 ui-monospace,Menlo,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}
+</style></head><body>
+<div id="u"><h1>映像の試し（5 秒）</h1><p>横に持って、音を出せる状態で触れてください。</p><p>墓を掘る人、続いて鐘が映ります。</p><button id="go">流す</button></div>
+<div id="r"><h1 id="k"></h1><table id="t"></table><p>鐘の音は聞こえましたか（本体の消音が入っていると鳴りません）</p><div><button class="s" data-o="聞こえた">聞こえた</button><button class="s" data-o="聞こえない">聞こえない</button><button id="re">もう一度</button></div><p>答えたら、この画面を写真に撮ってください。</p><div id="c"></div></div>
+<script>
+// 録った冒頭が iPhone で流れるかの試し（docs/94 §66）。本編の js/roku9.js と同じやり方：無音の video と、小さな WebAudio
+//  計る物：押してから一枚目まで、出た画の数、画の間の一番長い空き、止まった回数、音と画のずれ、色（同じコマの写真と比べる）。通信は、この隣の四つの取り寄せだけ。何も送らない
+const $ = i => document.getElementById(i), nap = t => new Promise(r => setTimeout(r, t)), now = () => performance.now(); let KE = '';
+const can = q => document.createElement('video').canPlayType(q), T = globalThis.TAMESHI9 /* 検査用 */, KATA = T ? [['試し', T]] : [['HEVC', 'eiga5.mp4', 'video/mp4; codecs="hvc1.2.4.L120.B0"'], ['H.264', 'eiga5_h.mp4', 'video/mp4; codecs="avc1.640028"']];
+const OTO = fetch(globalThis.TAMESHI9o ?? 'eiga5.m4a').then(r => r.arrayBuffer()).catch(() => null), E = new Image(); E.src = 'eiga5.jpg';
+const chiisaku = x => { const c = document.createElement('canvas'); c.width = 120; c.height = 54; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(x, 0, 0, 120, 54); return g.getImageData(0, 0, 120, 54).data; };
+async function nagasu([na, src, kata], ctx) {
+  const o = { na, kata: kata ? can(kata) || '無' : '－', ichi: 0, n: 0, ma: 0, tome: 0, zure: null, iro: null, er: '' }, v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.src = src; document.body.append(v);
+  const t0 = now(); let la = 0, at = 0, S = null, owa; const fin = new Promise(r => owa = r); v.onended = owa; v.onerror = () => { o.er = '読めない ' + (v.error?.code ?? ''); owa(); }; v.onwaiting = () => { if (o.n && v.currentTime < 4.8) o.tome++; };
+  const naru = async () => { const b = await OTO; if (!b || !ctx) return; const x = await ctx.decodeAudioData(b.slice(0)); S = ctx.createBufferSource(); S.buffer = x; S.connect(ctx.destination); const t = v.currentTime; S.start(0, t); at = ctx.currentTime - t; };
+  const koma = (t, m) => { const n = now(); if (!o.n) { o.ichi = n - t0; naru().catch(e => o.oto = String(e.message).slice(0, 40)); } else o.ma = Math.max(o.ma, n - la); la = n; o.n++; const mt = m?.mediaTime ?? v.currentTime; if (S && mt > 2 && ctx.state === 'running') { const z = ctx.currentTime - (ctx.outputLatency || 0) - at - mt; if (o.zure === null || Math.abs(z) > Math.abs(o.zure)) o.zure = z; } if (o.iro === null && mt > .98 && mt < 1.1 && E.naturalWidth) try { const A = chiisaku(E), B = chiisaku(v); let d = 0; for (let i = 0; i < A.length; i++) if (i % 4 < 3) d += Math.abs(A[i] - B[i]); o.iro = d / (120 * 54 * 3); } catch (e) { o.er += e.name; } if (!v.ended) tsugi(); }, tsugi = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(koma) : requestAnimationFrame(() => { if (v.currentTime > 0) koma(); else tsugi(); });
+  tsugi(); v.play().catch(e => { o.er = e.name; owa(); }); await Promise.race([fin, nap(15000).then(() => o.er ||= '15 秒で終わらない')]); o.sec = v.currentTime; o.q = v.getVideoPlaybackQuality?.().droppedVideoFrames; o.ctx = ctx?.state ?? '無'; try { S?.stop(); } catch { } v.remove(); return o;
+}
+async function hajime() {
+  let ctx = null; try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch { }
+  $('u').style.display = $('r').style.display = 'none'; const L = []; for (const k of KATA) { const o = await nagasu(k, ctx); L.push(o); if (!o.er && o.n > 60) break; } ctx?.close?.(); const o = L.at(-1), ok = !o.er && o.n > 60, nameraka = ok && o.ma < 120 && !o.tome, f = (x, n = 0) => x === null || x === undefined || Number.isNaN(x) ? '－' : x.toFixed(n);
+  $('k').textContent = !ok ? '× 映像が流れない' : nameraka ? '○ 流れた' : '△ 流れたが、つかえた'; const R = [['映像', `${ok ? '見えた' : '見えない'}（${o.na}）${L.length > 1 ? '　' + L[0].na + ' は ' + (L[0].er || '画が出ない') : ''}`], ['止まり', `${o.tome} 回　一番長い空き ${f(o.ma)}ms　画 ${o.n}／150`], ['始まり', `押してから ${f(o.ichi)}ms`], ['音', `${o.ctx === 'running' ? '鳴らした' : '鳴らせない（' + o.ctx + '）'}　画とのずれ ${o.zure === null ? '－' : f(o.zure * 1000)}ms`], ['色', o.iro === null ? '比べられない' : `${o.iro < 4 ? '合っている' : '違う'}（差 ${f(o.iro, 1)}）`]];
+  $('t').replaceChildren(...R.map(a => { const r = document.createElement('tr'); for (const x of a) { const d = document.createElement('td'); d.textContent = x; r.append(d); } return r; })); KE = JSON.stringify(L.map(o => [o.na, o.kata, Math.round(o.ichi), o.n, Math.round(o.ma), o.tome, o.zure === null ? null : Math.round(o.zure * 1000), o.iro === null ? null : +o.iro.toFixed(2), o.q, o.ctx, o.er, +(o.sec ?? 0).toFixed(2)])) + ` ${innerWidth}x${innerHeight}@${devicePixelRatio} ` + (/OS [\d_]+/.exec(navigator.userAgent)?.[0] ?? ''); $('c').textContent = KE; for (const b of document.querySelectorAll('[data-o]')) b.classList.remove('on'); $('r').style.display = 'flex'; globalThis.KEKKA9 = L;
+}
+$('go').onclick = $('re').onclick = hajime; for (const b of document.querySelectorAll('[data-o]')) b.onclick = () => { for (const q of document.querySelectorAll('[data-o]')) q.classList.toggle('on', q === b); $('c').textContent = KE + ' 音:' + b.dataset.o; };
+</script></body></html>
